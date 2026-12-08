@@ -27,6 +27,22 @@ jobs:
       - name: Sincronizar o Capacitor com o projeto android
         run: npx cap sync android
 
+      # A assinatura: todo APK vai assinado com uma chave. Se a chave do repositório estiver
+      # aqui, o build usa sempre a mesma (e o celular aceita atualizar por cima). Se não estiver,
+      # o Gradle cria uma nova agora, e o último passo guarda essa chave para você baixar.
+      - name: Ver se a chave do APK já está no repositório
+        id: chave
+        run: |
+          if [ -f android/debug.keystore ]; then
+            mkdir -p "$HOME/.android"
+            cp android/debug.keystore "$HOME/.android/debug.keystore"
+            echo "no_repo=sim" >> "$GITHUB_OUTPUT"
+            echo "Chave do repositório copiada para ~/.android/debug.keystore."
+          else
+            echo "no_repo=nao" >> "$GITHUB_OUTPUT"
+            echo "Sem chave no repositório: o Gradle vai criar uma nesta execução."
+          fi
+
       - name: Montar o APK de debug
         working-directory: android
         run: ./gradlew assembleDebug
@@ -34,5 +50,24 @@ jobs:
       - name: Guardar o APK
         uses: actions/upload-artifact@v7
         with:
+          name: app-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
           archive: false
+
+      # A chave fica em ~/.android, uma pasta oculta: o robô copia o arquivo para uma pasta
+      # visível antes de subir. Só aparece na primeira execução, quando a chave ainda é nova.
+      - name: Copiar a chave criada nesta execução
+        if: steps.chave.outputs.no_repo == 'nao'
+        run: |
+          mkdir -p chave-debug
+          cp "$HOME/.android/debug.keystore" chave-debug/debug.keystore
+
+      - name: Guardar a chave criada nesta execução
+        if: steps.chave.outputs.no_repo == 'nao'
+        uses: actions/upload-artifact@v7
+        with:
+          name: debug-keystore
+          path: chave-debug/debug.keystore
+          archive: false
+          include-hidden-files: true
+
