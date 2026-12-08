@@ -1,0 +1,38 @@
+name: APK
+
+# Monta o APK de teste (debug) a cada envio ao GitHub e quando você clica em "Run workflow".
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Instalar os pacotes
+        run: npm ci
+
+      - name: Sincronizar o Capacitor com o projeto android
+        run: npx cap sync android
+
+      - name: Montar o APK de debug
+        working-directory: android
+        run: ./gradlew assembleDebug
+
+      - name: Guardar o APK
+        uses: actions/upload-artifact@v7
+        with:
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          archive: false
